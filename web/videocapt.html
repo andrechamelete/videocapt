@@ -1,713 +1,397 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="pt-BR">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Gravador de Tela + Câmera</title>
-    <style>
-      :root {
-        --bg: #0f1115;
-        --panel: #181b22;
-        --line: #2a2f3a;
-        --text: #e8eaf0;
-        --muted: #8b93a5;
-        --accent: #4f8cff;
-        --danger: #ef4444;
-        --ok: #22c55e;
-      }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        background: var(--bg);
-        color: var(--text);
-        font:
-          15px/1.5 "Segoe UI",
-          system-ui,
-          sans-serif;
-      }
-      header {
-        padding: 18px 24px;
-        border-bottom: 1px solid var(--line);
-        display: flex;
-        align-items: center;
-        gap: 12px;
-      }
-      header h1 {
-        font-size: 18px;
-        margin: 0;
-        font-weight: 600;
-      }
-      header .tag {
-        color: var(--muted);
-        font-size: 13px;
-      }
-      main {
-        max-width: 1200px;
-        margin: 0 auto;
-        padding: 20px 24px 40px;
-        display: grid;
-        gap: 16px;
-      }
-      .stage {
-        background: #000;
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        overflow: hidden;
-        position: relative;
-        min-height: 260px;
-        display: grid;
-        place-items: center;
-      }
-      .stage canvas {
-        display: none;
-        width: 100%;
-        height: auto;
-        max-height: 68vh;
-        object-fit: contain;
-        touch-action: none;
-      }
-      .stage.live canvas {
-        display: block;
-      }
-      .stage .placeholder {
-        color: var(--muted);
-        text-align: center;
-        padding: 40px 20px;
-      }
-      .stage.live .placeholder {
-        display: none;
-      }
-      .badge {
-        position: absolute;
-        top: 12px;
-        left: 12px;
-        background: rgba(0, 0, 0, 0.65);
-        padding: 4px 10px;
-        border-radius: 999px;
-        font-size: 13px;
-        display: none;
-        align-items: center;
-        gap: 8px;
-      }
-      .badge.on {
-        display: flex;
-      }
-      .dot {
-        width: 9px;
-        height: 9px;
-        border-radius: 50%;
-        background: var(--danger);
-        animation: pulse 1s infinite;
-      }
-      @keyframes pulse {
-        50% {
-          opacity: 0.3;
-        }
-      }
-      .countdown {
-        position: absolute;
-        inset: 0;
-        display: none;
-        place-items: center;
-        font-size: 120px;
-        font-weight: 700;
-        background: rgba(0, 0, 0, 0.45);
-      }
-      .countdown.on {
-        display: grid;
-      }
-      .hint {
-        color: var(--muted);
-        font-size: 13px;
-        text-align: center;
-      }
-      .bar {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-        align-items: center;
-      }
-      button {
-        font: inherit;
-        color: var(--text);
-        background: var(--panel);
-        border: 1px solid var(--line);
-        padding: 10px 18px;
-        border-radius: 8px;
-        cursor: pointer;
-      }
-      button:hover:not(:disabled) {
-        border-color: var(--accent);
-      }
-      button:disabled {
-        opacity: 0.4;
-        cursor: not-allowed;
-      }
-      button.primary {
-        background: var(--accent);
-        border-color: var(--accent);
-        color: #fff;
-        font-weight: 600;
-      }
-      button.rec {
-        background: var(--danger);
-        border-color: var(--danger);
-        color: #fff;
-        font-weight: 600;
-      }
-      .spacer {
-        flex: 1;
-      }
-      .options {
-        background: var(--panel);
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        padding: 16px;
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-        gap: 16px;
-      }
-      .options label {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        font-size: 13px;
-        color: var(--muted);
-      }
-      .options .check {
-        flex-direction: row;
-        align-items: center;
-        gap: 8px;
-        color: var(--text);
-        font-size: 14px;
-      }
-      select,
-      input[type="range"],
-      input[type="color"] {
-        width: 100%;
-      }
-      select {
-        background: var(--bg);
-        color: var(--text);
-        border: 1px solid var(--line);
-        padding: 8px;
-        border-radius: 8px;
-        font: inherit;
-      }
-      input[type="color"] {
-        height: 34px;
-        padding: 2px;
-        background: var(--bg);
-        border: 1px solid var(--line);
-        border-radius: 8px;
-      }
-      .result {
-        background: var(--panel);
-        border: 1px solid var(--line);
-        border-radius: 12px;
-        padding: 16px;
-        display: none;
-        gap: 12px;
-      }
-      .result.on {
-        display: grid;
-      }
-      .result video {
-        width: 100%;
-        max-height: 50vh;
-        background: #000;
-        border-radius: 8px;
-      }
-      .result a {
-        text-decoration: none;
-        display: inline-block;
-      }
-      #msg {
-        color: var(--muted);
-        font-size: 13px;
-        min-height: 20px;
-      }
-      #msg.err {
-        color: var(--danger);
-      }
-    </style>
-  </head>
-  <body>
-    <header>
-      <h1>Gravador de Tela + Câmera</h1>
-      <span class="tag"
-        >tudo roda localmente, nada é enviado para a internet</span
-      >
-    </header>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gravador de Tela + Câmera</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #181b22; --line: #2a2f3a; --text: #e8eaf0; --muted: #8b93a5;
+    --accent: #4f8cff; --danger: #ef4444; --ok: #22c55e;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  header { padding: 18px 24px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 12px; }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  header .tag { color: var(--muted); font-size: 13px; }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px 24px 40px; display: grid; gap: 16px; }
+  .stage { background: #000; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; position: relative; min-height: 260px; display: grid; place-items: center; }
+  .stage canvas { display: none; width: 100%; height: auto; max-height: 68vh; object-fit: contain; touch-action: none; }
+  .stage.live canvas { display: block; }
+  .stage .placeholder { color: var(--muted); text-align: center; padding: 40px 20px; }
+  .stage.live .placeholder { display: none; }
+  .badge { position: absolute; top: 12px; left: 12px; background: rgba(0,0,0,.65); padding: 4px 10px; border-radius: 999px; font-size: 13px; display: none; align-items: center; gap: 8px; }
+  .badge.on { display: flex; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  .countdown { position: absolute; inset: 0; display: none; place-items: center; font-size: 120px; font-weight: 700; background: rgba(0,0,0,.45); }
+  .countdown.on { display: grid; }
+  .hint { color: var(--muted); font-size: 13px; text-align: center; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); padding: 10px 18px; border-radius: 8px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.rec { background: var(--danger); border-color: var(--danger); color: #fff; font-weight: 600; }
+  .spacer { flex: 1; }
+  .options { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
+  .options label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+  .options .check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-size: 14px; }
+  select, input[type=range], input[type=color] { width: 100%; }
+  select { background: var(--bg); color: var(--text); border: 1px solid var(--line); padding: 8px; border-radius: 8px; font: inherit; }
+  input[type=color] { height: 34px; padding: 2px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
+  .result { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: none; gap: 12px; }
+  .result.on { display: grid; }
+  .result video { width: 100%; max-height: 50vh; background: #000; border-radius: 8px; }
+  .result a { text-decoration: none; display: inline-block; }
+  #msg { color: var(--muted); font-size: 13px; min-height: 20px; }
+  #msg.err { color: var(--danger); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Gravador de Tela + Câmera</h1>
+  <span class="tag">tudo roda localmente, nada é enviado para a internet</span>
+</header>
 
-    <main>
-      <div class="stage" id="stage">
-        <div class="placeholder">
-          Clique em <b>Capturar tela</b> para começar.<br />
-          Você escolhe qual tela ou janela gravar e a câmera aparece como um
-          círculo sobre o vídeo.
-        </div>
-        <canvas id="canvas"></canvas>
-        <div class="badge" id="badge">
-          <span class="dot"></span><span id="time">00:00</span>
-        </div>
-        <div class="countdown" id="countdown">3</div>
-      </div>
-      <div class="hint" id="hint" style="display: none">
-        Clique na câmera para trocar o formato (círculo → quadrado →
-        arredondado) · Clique e arraste para mover
-      </div>
+<main>
+  <div class="stage" id="stage">
+    <div class="placeholder">
+      Clique em <b>Capturar tela</b> para começar.<br>
+      Você escolhe qual tela ou janela gravar e a câmera aparece como um círculo sobre o vídeo.
+    </div>
+    <canvas id="canvas"></canvas>
+    <div class="badge" id="badge"><span class="dot"></span><span id="time">00:00</span></div>
+    <div class="countdown" id="countdown">3</div>
+  </div>
+  <div class="hint" id="hint" style="display:none">
+    Clique na câmera para trocar o formato (círculo → quadrado → arredondado) · Clique e arraste para mover
+  </div>
 
-      <div class="bar">
-        <button class="primary" id="btnCapture">Capturar tela</button>
-        <button class="rec" id="btnRecord" disabled>● Gravar</button>
-        <button id="btnStop" disabled>■ Parar e salvar</button>
-        <span class="spacer"></span>
-        <button id="btnEnd" disabled>Encerrar captura</button>
-      </div>
-      <div id="msg"></div>
+  <div class="bar">
+    <button class="primary" id="btnCapture">Capturar tela</button>
+    <button class="rec" id="btnRecord" disabled>● Gravar</button>
+    <button id="btnStop" disabled>■ Parar e salvar</button>
+    <span class="spacer"></span>
+    <button id="btnEnd" disabled>Encerrar captura</button>
+  </div>
+  <div id="msg"></div>
 
-      <section class="options">
-        <label
-          >Câmera
-          <select id="camSelect">
-            <option value="">Padrão</option>
-          </select>
-        </label>
-        <label
-          >Tamanho da câmera: <span id="sizeVal">28%</span>
-          <input type="range" id="size" min="10" max="60" value="28" />
-        </label>
-        <label
-          >Cor da borda
-          <input type="color" id="borderColor" value="#ffffff" />
-        </label>
-        <div style="display: grid; gap: 8px; align-content: start">
-          <label class="check"
-            ><input type="checkbox" id="mirror" checked /> Espelhar
-            câmera</label
-          >
-          <label class="check"
-            ><input type="checkbox" id="border" checked /> Mostrar borda</label
-          >
-          <label class="check"
-            ><input type="checkbox" id="mic" checked /> Gravar microfone</label
-          >
-          <label class="check"
-            ><input type="checkbox" id="sysAudio" checked /> Áudio do sistema
-            (marque a opção na janela de seleção)</label
-          >
-        </div>
-      </section>
+  <section class="options">
+    <label>Câmera
+      <select id="camSelect"><option value="">Padrão</option></select>
+    </label>
+    <label>Tamanho da câmera: <span id="sizeVal">28%</span>
+      <input type="range" id="size" min="10" max="60" value="28">
+    </label>
+    <label>Cor da borda
+      <input type="color" id="borderColor" value="#ffffff">
+    </label>
+    <label>Formato do arquivo
+      <select id="fmt">
+        <option value="mp4">MP4 (padrão)</option>
+        <option value="webm">WebM (mais estável para áudio)</option>
+      </select>
+    </label>
+    <div style="display:grid;gap:8px;align-content:start">
+      <label class="check"><input type="checkbox" id="mirror" checked> Espelhar câmera</label>
+      <label class="check"><input type="checkbox" id="border" checked> Mostrar borda</label>
+      <label class="check"><input type="checkbox" id="mic" checked> Gravar microfone</label>
+      <label class="check"><input type="checkbox" id="denoise"> Reduzir ruído/eco do microfone (pode causar chiados)</label>
+      <label class="check"><input type="checkbox" id="sysAudio" checked> Áudio do sistema (marque a opção na janela de seleção)</label>
+    </div>
+  </section>
 
-      <section class="result" id="result">
-        <b>Gravação concluída</b>
-        <video id="player" controls></video>
-        <div class="bar">
-          <a id="download" class="primary"
-            ><button class="primary">Salvar vídeo</button></a
-          >
-          <span id="fileInfo" class="hint"></span>
-        </div>
-      </section>
-    </main>
+  <section class="result" id="result">
+    <b>Gravação concluída</b>
+    <video id="player" controls></video>
+    <div class="bar">
+      <a id="download" class="primary"><button class="primary">Salvar vídeo</button></a>
+      <span id="fileInfo" class="hint"></span>
+    </div>
+  </section>
+</main>
 
-    <script>
-      const $ = (id) => document.getElementById(id);
-      const canvas = $("canvas"),
-        ctx = canvas.getContext("2d");
-      const screenVideo = document.createElement("video");
-      const camVideo = document.createElement("video");
-      [screenVideo, camVideo].forEach((v) => {
-        v.muted = true;
-        v.playsInline = true;
-      });
+<script>
+const $ = id => document.getElementById(id);
+const canvas = $('canvas'), ctx = canvas.getContext('2d', { alpha: false });
+const screenVideo = document.createElement('video');
+const camVideo = document.createElement('video');
+[screenVideo, camVideo].forEach(v => { v.muted = true; v.playsInline = true; });
 
-      const SHAPES = ["circle", "square", "rounded"];
-      const state = {
-        shape: 0,
-        cx: 0.88,
-        cy: 0.74,
-        size: 0.28,
-        active: false,
-        recording: false,
-      };
+const SHAPES = ['circle', 'square', 'rounded'];
+const state = { shape: 0, cx: 0.88, cy: 0.74, size: 0.28, active: false, recording: false };
 
-      let displayStream = null,
-        camStream = null,
-        micStream = null;
-      let audioCtx = null,
-        recorder = null,
-        chunks = [],
-        mimeUsed = "";
-      let tickWorker = null,
-        recStart = 0,
-        recInterval = null,
-        lastUrl = null;
+let displayStream = null, camStream = null, micStream = null;
+let audioCtx = null, recorder = null, chunks = [], mimeUsed = '';
+let tickWorker = null, recStart = 0, recInterval = null, lastUrl = null;
 
-      /* ---------- utilidades ---------- */
-      function msg(text, err = false) {
-        const m = $("msg");
-        m.textContent = text;
-        m.className = err ? "err" : "";
-      }
-      const pad = (n) => String(n).padStart(2, "0");
+/* ---------- utilidades ---------- */
+function msg(text, err = false) { const m = $('msg'); m.textContent = text; m.className = err ? 'err' : ''; }
+const pad = n => String(n).padStart(2, '0');
 
-      /* ---------- geometria da câmera ---------- */
-      function geom() {
-        const W = canvas.width,
-          H = canvas.height;
-        const d = Math.round(state.size * H);
-        let x = state.cx * W - d / 2,
-          y = state.cy * H - d / 2;
-        x = Math.min(Math.max(0, x), W - d);
-        y = Math.min(Math.max(0, y), H - d);
-        return { x, y, d };
-      }
-      function shapePath(x, y, d) {
-        ctx.beginPath();
-        const s = SHAPES[state.shape];
-        if (s === "circle")
-          ctx.arc(x + d / 2, y + d / 2, d / 2, 0, Math.PI * 2);
-        else if (s === "square") ctx.rect(x, y, d, d);
-        else ctx.roundRect(x, y, d, d, d * 0.22);
-      }
+/* ---------- geometria da câmera ---------- */
+function geom() {
+  const W = canvas.width, H = canvas.height;
+  const d = Math.round(state.size * H);
+  let x = state.cx * W - d / 2, y = state.cy * H - d / 2;
+  x = Math.min(Math.max(0, x), W - d);
+  y = Math.min(Math.max(0, y), H - d);
+  return { x, y, d };
+}
+function shapePath(x, y, d) {
+  ctx.beginPath();
+  const s = SHAPES[state.shape];
+  if (s === 'circle') ctx.arc(x + d / 2, y + d / 2, d / 2, 0, Math.PI * 2);
+  else if (s === 'square') ctx.rect(x, y, d, d);
+  else ctx.roundRect(x, y, d, d, d * 0.22);
+}
 
-      /* ---------- desenho de cada quadro ---------- */
-      function draw() {
-        if (!state.active || !screenVideo.videoWidth) return;
-        const W = canvas.width,
-          H = canvas.height;
-        ctx.drawImage(screenVideo, 0, 0, W, H);
+/* ---------- desenho de cada quadro ---------- */
+function draw() {
+  if (!state.active || !screenVideo.videoWidth) return;
+  const W = canvas.width, H = canvas.height;
+  ctx.drawImage(screenVideo, 0, 0, W, H);
 
-        if (camVideo.videoWidth) {
-          const { x, y, d } = geom();
-          const vw = camVideo.videoWidth,
-            vh = camVideo.videoHeight,
-            s = Math.min(vw, vh);
-          const sx = (vw - s) / 2,
-            sy = (vh - s) / 2;
+  if (camVideo.videoWidth) {
+    const { x, y, d } = geom();
+    const vw = camVideo.videoWidth, vh = camVideo.videoHeight, s = Math.min(vw, vh);
+    const sx = (vw - s) / 2, sy = (vh - s) / 2;
 
-          ctx.save();
-          shapePath(x, y, d);
-          ctx.clip();
-          if ($("mirror").checked) {
-            ctx.translate(x + d, y);
-            ctx.scale(-1, 1);
-            ctx.drawImage(camVideo, sx, sy, s, s, 0, 0, d, d);
-          } else {
-            ctx.drawImage(camVideo, sx, sy, s, s, x, y, d, d);
-          }
-          ctx.restore();
+    ctx.save();
+    shapePath(x, y, d);
+    ctx.clip();
+    if ($('mirror').checked) {
+      ctx.translate(x + d, y); ctx.scale(-1, 1);
+      ctx.drawImage(camVideo, sx, sy, s, s, 0, 0, d, d);
+    } else {
+      ctx.drawImage(camVideo, sx, sy, s, s, x, y, d, d);
+    }
+    ctx.restore();
 
-          if ($("border").checked) {
-            ctx.save();
-            shapePath(x, y, d);
-            ctx.lineWidth = Math.max(3, d * 0.025);
-            ctx.strokeStyle = $("borderColor").value;
-            ctx.stroke();
-            ctx.restore();
-          }
-        }
-      }
+    if ($('border').checked) {
+      ctx.save();
+      shapePath(x, y, d);
+      ctx.lineWidth = Math.max(3, d * 0.025);
+      ctx.strokeStyle = $('borderColor').value;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
 
-      /* Timer em Worker: não é pausado quando a aba fica em segundo plano
+/* Timer em Worker: não é pausado quando a aba fica em segundo plano
    (o requestAnimationFrame seria, e a gravação congelaria). */
-      function startTicker() {
-        const src = `let id; onmessage = e => { if (e.data === 'start') id = setInterval(() => postMessage(0), 1000/30); else clearInterval(id); }`;
-        tickWorker = new Worker(
-          URL.createObjectURL(new Blob([src], { type: "text/javascript" })),
-        );
-        tickWorker.onmessage = draw;
-        tickWorker.postMessage("start");
-      }
-      function stopTicker() {
-        if (tickWorker) {
-          tickWorker.postMessage("stop");
-          tickWorker.terminate();
-          tickWorker = null;
-        }
-      }
+function startTicker() {
+  const src = `let id; onmessage = e => { if (e.data === 'start') id = setInterval(() => postMessage(0), 1000/30); else clearInterval(id); }`;
+  tickWorker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+  tickWorker.onmessage = draw;
+  tickWorker.postMessage('start');
+}
+function stopTicker() { if (tickWorker) { tickWorker.postMessage('stop'); tickWorker.terminate(); tickWorker = null; } }
 
-      /* ---------- interação: arrastar e clicar na câmera ---------- */
-      function toCanvas(e) {
-        const r = canvas.getBoundingClientRect();
-        return {
-          x: ((e.clientX - r.left) * canvas.width) / r.width,
-          y: ((e.clientY - r.top) * canvas.height) / r.height,
-        };
-      }
-      function hit(p) {
-        const { x, y, d } = geom();
-        if (SHAPES[state.shape] === "circle")
-          return Math.hypot(p.x - (x + d / 2), p.y - (y + d / 2)) <= d / 2;
-        return p.x >= x && p.x <= x + d && p.y >= y && p.y <= y + d;
-      }
-      let drag = null;
-      canvas.addEventListener("pointerdown", (e) => {
-        const p = toCanvas(e);
-        if (!hit(p)) return;
-        const { x, y, d } = geom();
-        drag = {
-          startX: e.clientX,
-          startY: e.clientY,
-          offX: p.x - (x + d / 2),
-          offY: p.y - (y + d / 2),
-          moved: false,
-        };
-        canvas.setPointerCapture(e.pointerId);
-        canvas.style.cursor = "grabbing";
-      });
-      canvas.addEventListener("pointermove", (e) => {
-        const p = toCanvas(e);
-        if (!drag) {
-          canvas.style.cursor = hit(p) ? "grab" : "default";
-          return;
-        }
-        if (
-          !drag.moved &&
-          Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 5
-        )
-          drag.moved = true;
-        if (drag.moved) {
-          const W = canvas.width,
-            H = canvas.height,
-            d = geom().d;
-          state.cx = Math.min(Math.max(p.x - drag.offX, d / 2), W - d / 2) / W;
-          state.cy = Math.min(Math.max(p.y - drag.offY, d / 2), H - d / 2) / H;
-        }
-      });
-      canvas.addEventListener("pointerup", (e) => {
-        if (!drag) return;
-        if (!drag.moved) state.shape = (state.shape + 1) % SHAPES.length; // clique simples troca o formato
-        drag = null;
-        canvas.style.cursor = hit(toCanvas(e)) ? "grab" : "default";
-      });
-      canvas.addEventListener("pointercancel", () => {
-        drag = null;
-      });
+/* ---------- interação: arrastar e clicar na câmera ---------- */
+function toCanvas(e) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * canvas.width / r.width, y: (e.clientY - r.top) * canvas.height / r.height };
+}
+function hit(p) {
+  const { x, y, d } = geom();
+  if (SHAPES[state.shape] === 'circle') return Math.hypot(p.x - (x + d / 2), p.y - (y + d / 2)) <= d / 2;
+  return p.x >= x && p.x <= x + d && p.y >= y && p.y <= y + d;
+}
+let drag = null;
+canvas.addEventListener('pointerdown', e => {
+  const p = toCanvas(e);
+  if (!hit(p)) return;
+  const { x, y, d } = geom();
+  drag = { startX: e.clientX, startY: e.clientY, offX: p.x - (x + d / 2), offY: p.y - (y + d / 2), moved: false };
+  canvas.setPointerCapture(e.pointerId);
+  canvas.style.cursor = 'grabbing';
+});
+canvas.addEventListener('pointermove', e => {
+  const p = toCanvas(e);
+  if (!drag) { canvas.style.cursor = hit(p) ? 'grab' : 'default'; return; }
+  if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 5) drag.moved = true;
+  if (drag.moved) {
+    const W = canvas.width, H = canvas.height, d = geom().d;
+    state.cx = Math.min(Math.max((p.x - drag.offX), d / 2), W - d / 2) / W;
+    state.cy = Math.min(Math.max((p.y - drag.offY), d / 2), H - d / 2) / H;
+  }
+});
+canvas.addEventListener('pointerup', e => {
+  if (!drag) return;
+  if (!drag.moved) state.shape = (state.shape + 1) % SHAPES.length; // clique simples troca o formato
+  drag = null;
+  canvas.style.cursor = hit(toCanvas(e)) ? 'grab' : 'default';
+});
+canvas.addEventListener('pointercancel', () => { drag = null; });
 
-      $("size").addEventListener("input", (e) => {
-        state.size = e.target.value / 100;
-        $("sizeVal").textContent = e.target.value + "%";
-      });
+$('size').addEventListener('input', e => { state.size = e.target.value / 100; $('sizeVal').textContent = e.target.value + '%'; });
 
-      /* ---------- câmera ---------- */
-      async function startCamera(deviceId) {
-        if (camStream) camStream.getTracks().forEach((t) => t.stop());
-        camStream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            deviceId: deviceId ? { exact: deviceId } : undefined,
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-          },
-        });
-        camVideo.srcObject = camStream;
-        await camVideo.play();
-        const devs = (await navigator.mediaDevices.enumerateDevices()).filter(
-          (d) => d.kind === "videoinput",
-        );
-        const sel = $("camSelect"),
-          cur = camStream.getVideoTracks()[0].getSettings().deviceId;
-        sel.innerHTML = devs
-          .map(
-            (d, i) =>
-              `<option value="${d.deviceId}">${d.label || "Câmera " + (i + 1)}</option>`,
-          )
-          .join("");
-        sel.value = cur;
-      }
-      $("camSelect").addEventListener("change", async (e) => {
-        try {
-          await startCamera(e.target.value);
-        } catch (err) {
-          msg("Não foi possível abrir essa câmera.", true);
-        }
-      });
+/* ---------- câmera ---------- */
+async function startCamera(deviceId) {
+  if (camStream) camStream.getTracks().forEach(t => t.stop());
+  camStream = await navigator.mediaDevices.getUserMedia({
+    video: { deviceId: deviceId ? { exact: deviceId } : undefined, width: { ideal: 1280 }, height: { ideal: 720 } }
+  });
+  camVideo.srcObject = camStream;
+  await camVideo.play();
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+  const sel = $('camSelect'), cur = camStream.getVideoTracks()[0].getSettings().deviceId;
+  sel.innerHTML = devs.map((d, i) => `<option value="${d.deviceId}">${d.label || 'Câmera ' + (i + 1)}</option>`).join('');
+  sel.value = cur;
+}
+$('camSelect').addEventListener('change', async e => {
+  try { await startCamera(e.target.value); } catch (err) { msg('Não foi possível abrir essa câmera.', true); }
+});
 
-      /* ---------- captura de tela ---------- */
-      $("btnCapture").addEventListener("click", async () => {
-        try {
-          displayStream = await navigator.mediaDevices.getDisplayMedia({
-            video: { frameRate: 30 },
-            audio: $("sysAudio").checked,
-          });
-        } catch (e) {
-          return msg("Captura de tela cancelada.", true);
-        }
+/* ---------- captura de tela ---------- */
+$('btnCapture').addEventListener('click', async () => {
+  try {
+    displayStream = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: 30 }, audio: $('sysAudio').checked
+    });
+  } catch (e) { return msg('Captura de tela cancelada.', true); }
 
-        try {
-          await startCamera();
-        } catch (e) {
-          msg("Câmera indisponível: gravando só a tela.", true);
-        }
+  try { await startCamera(); }
+  catch (e) { msg('Câmera indisponível: gravando só a tela.', true); }
 
-        screenVideo.srcObject = displayStream;
-        await new Promise((r) => {
-          screenVideo.onloadedmetadata = r;
-        });
-        await screenVideo.play();
-        canvas.width = screenVideo.videoWidth;
-        canvas.height = screenVideo.videoHeight;
+  screenVideo.srcObject = displayStream;
+  await new Promise(r => { screenVideo.onloadedmetadata = r; });
+  await screenVideo.play();
+  // limita a 1920 px de largura: telas 2K/4K deixam o desenho pesado e podem prejudicar o áudio
+  const scale = Math.min(1, 1920 / screenVideo.videoWidth);
+  canvas.width = Math.round(screenVideo.videoWidth * scale / 2) * 2;
+  canvas.height = Math.round(screenVideo.videoHeight * scale / 2) * 2;
 
-        displayStream.getVideoTracks()[0].onended = () => {
-          // botão "Parar compartilhamento" do navegador
-          if (state.recording) stopRecording();
-          endSession();
-        };
+  displayStream.getVideoTracks()[0].onended = () => {   // botão "Parar compartilhamento" do navegador
+    if (state.recording) stopRecording();
+    endSession();
+  };
 
-        state.active = true;
-        $("stage").classList.add("live");
-        $("hint").style.display = "block";
-        $("btnCapture").disabled = true;
-        $("btnRecord").disabled = false;
-        $("btnEnd").disabled = false;
-        startTicker();
-        if (!$("msg").classList.contains("err"))
-          msg("Pronto. Ajuste a câmera e clique em Gravar.");
-      });
+  state.active = true;
+  $('stage').classList.add('live');
+  $('hint').style.display = 'block';
+  $('btnCapture').disabled = true;
+  $('btnRecord').disabled = false;
+  $('btnEnd').disabled = false;
+  startTicker();
+  if (!$('msg').classList.contains('err')) msg('Pronto. Ajuste a câmera e clique em Gravar.');
+});
 
-      function endSession() {
-        state.active = false;
-        stopTicker();
-        [displayStream, camStream, micStream].forEach(
-          (s) => s && s.getTracks().forEach((t) => t.stop()),
-        );
-        displayStream = camStream = micStream = null;
-        $("stage").classList.remove("live");
-        $("hint").style.display = "none";
-        $("btnCapture").disabled = false;
-        $("btnRecord").disabled = true;
-        $("btnStop").disabled = true;
-        $("btnEnd").disabled = true;
-        msg("Captura encerrada.");
-      }
-      $("btnEnd").addEventListener("click", () => {
-        if (state.recording) stopRecording();
-        endSession();
-      });
+function endSession() {
+  state.active = false;
+  stopTicker();
+  [displayStream, camStream, micStream].forEach(s => s && s.getTracks().forEach(t => t.stop()));
+  displayStream = camStream = micStream = null;
+  $('stage').classList.remove('live');
+  $('hint').style.display = 'none';
+  $('btnCapture').disabled = false;
+  $('btnRecord').disabled = true;
+  $('btnStop').disabled = true;
+  $('btnEnd').disabled = true;
+  msg('Captura encerrada.');
+}
+$('btnEnd').addEventListener('click', () => { if (state.recording) stopRecording(); endSession(); });
 
-      /* ---------- gravação ---------- */
-      function pickMime() {
-        const list = [
-          "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
-          "video/mp4",
-          "video/webm;codecs=vp9,opus",
-          "video/webm;codecs=vp8,opus",
-          "video/webm",
-        ];
-        return list.find((t) => MediaRecorder.isTypeSupported(t)) || "";
-      }
+/* ---------- gravação ---------- */
+function pickMime() {
+  const mp4 = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4'];
+  const webm = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  const list = $('fmt').value === 'webm' ? [...webm, ...mp4] : [...mp4, ...webm];
+  return list.find(t => MediaRecorder.isTypeSupported(t)) || '';
+}
 
-      $("btnRecord").addEventListener("click", async () => {
-        $("btnRecord").disabled = true;
-        $("result").classList.remove("on");
-        // contagem regressiva para dar tempo de trocar de janela
-        const cd = $("countdown");
-        cd.classList.add("on");
-        for (let i = 3; i > 0; i--) {
-          cd.textContent = i;
-          await new Promise((r) => setTimeout(r, 1000));
-        }
-        cd.classList.remove("on");
-        if (!state.active) return;
-        await startRecording();
-      });
+$('btnRecord').addEventListener('click', async () => {
+  $('btnRecord').disabled = true;
+  $('result').classList.remove('on');
+  // contagem regressiva para dar tempo de trocar de janela
+  const cd = $('countdown');
+  cd.classList.add('on');
+  for (let i = 3; i > 0; i--) { cd.textContent = i; await new Promise(r => setTimeout(r, 1000)); }
+  cd.classList.remove('on');
+  if (!state.active) return;
+  await startRecording();
+});
 
-      async function startRecording() {
-        audioCtx = new AudioContext();
-        const mix = audioCtx.createMediaStreamDestination();
+async function startRecording() {
+  // latencyHint 'playback' usa buffers maiores: evita estalos quando a aba está ocupada
+  audioCtx = new AudioContext({ latencyHint: 'playback', sampleRate: 48000 });
+  await audioCtx.resume();
+  const mix = audioCtx.createMediaStreamDestination();
 
-        if ($("mic").checked) {
-          try {
-            micStream = await navigator.mediaDevices.getUserMedia({
-              audio: { echoCancellation: true, noiseSuppression: true },
-            });
-            audioCtx.createMediaStreamSource(micStream).connect(mix);
-          } catch (e) {
-            msg("Microfone indisponível: gravando sem ele.", true);
-          }
-        }
-        const sys = displayStream.getAudioTracks();
-        if (sys.length)
-          audioCtx.createMediaStreamSource(new MediaStream(sys)).connect(mix);
+  if ($('mic').checked) {
+    try {
+      const dn = $('denoise').checked;
+      // sem processamento do navegador por padrão: o controle automático de ganho/supressão de ruído
+      // costuma gerar "batidas" e pulsos periódicos na gravação
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: {
+        echoCancellation: dn, noiseSuppression: dn, autoGainControl: false, channelCount: 1 } });
+      audioCtx.createMediaStreamSource(micStream).connect(mix);
+    } catch (e) { msg('Microfone indisponível: gravando sem ele.', true); }
+  }
+  const sys = displayStream.getAudioTracks();
+  if (sys.length) audioCtx.createMediaStreamSource(new MediaStream(sys)).connect(mix);
 
-        const out = new MediaStream([
-          ...canvas.captureStream(30).getVideoTracks(),
-          ...mix.stream.getAudioTracks(),
-        ]);
+  const out = new MediaStream([
+    ...canvas.captureStream(30).getVideoTracks(),
+    ...mix.stream.getAudioTracks()
+  ]);
 
-        mimeUsed = pickMime();
-        chunks = [];
-        recorder = new MediaRecorder(out, {
-          mimeType: mimeUsed || undefined,
-          videoBitsPerSecond: 8_000_000,
-        });
-        recorder.ondataavailable = (e) => {
-          if (e.data.size) chunks.push(e.data);
-        };
-        recorder.onstop = finishRecording;
-        recorder.start(1000);
+  mimeUsed = pickMime();
+  chunks = [];
+  recorder = new MediaRecorder(out, { mimeType: mimeUsed || undefined, videoBitsPerSecond: 8_000_000, audioBitsPerSecond: 192_000 });
+  recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  recorder.onstop = finishRecording;
+  recorder.start(1000);
 
-        state.recording = true;
-        recStart = Date.now();
-        $("badge").classList.add("on");
-        recInterval = setInterval(() => {
-          const s = Math.floor((Date.now() - recStart) / 1000);
-          $("time").textContent = `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
-        }, 500);
-        $("btnStop").disabled = false;
-        $("btnEnd").disabled = true;
-        msg(
-          'Gravando… Para parar, volte a esta aba ou use "Parar compartilhamento" na barra do navegador.',
-        );
-      }
+  state.recording = true;
+  recStart = Date.now();
+  $('badge').classList.add('on');
+  recInterval = setInterval(() => {
+    const s = Math.floor((Date.now() - recStart) / 1000);
+    $('time').textContent = `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
+  }, 500);
+  $('btnStop').disabled = false;
+  $('btnEnd').disabled = true;
+  msg('Gravando… Para parar, volte a esta aba ou use "Parar compartilhamento" na barra do navegador.');
+}
 
-      function stopRecording() {
-        if (recorder && recorder.state !== "inactive") recorder.stop();
-      }
-      $("btnStop").addEventListener("click", stopRecording);
+function stopRecording() {
+  if (recorder && recorder.state !== 'inactive') recorder.stop();
+}
+$('btnStop').addEventListener('click', stopRecording);
 
-      function finishRecording() {
-        state.recording = false;
-        clearInterval(recInterval);
-        $("badge").classList.remove("on");
-        $("time").textContent = "00:00";
-        if (micStream) {
-          micStream.getTracks().forEach((t) => t.stop());
-          micStream = null;
-        }
-        if (audioCtx) {
-          audioCtx.close();
-          audioCtx = null;
-        }
+function finishRecording() {
+  state.recording = false;
+  clearInterval(recInterval);
+  $('badge').classList.remove('on');
+  $('time').textContent = '00:00';
+  if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+  if (audioCtx) { audioCtx.close(); audioCtx = null; }
 
-        const ext = mimeUsed.includes("mp4") ? "mp4" : "webm";
-        const blob = new Blob(chunks, { type: mimeUsed || "video/webm" });
-        if (lastUrl) URL.revokeObjectURL(lastUrl);
-        lastUrl = URL.createObjectURL(blob);
+  const ext = mimeUsed.includes('mp4') ? 'mp4' : 'webm';
+  const blob = new Blob(chunks, { type: mimeUsed || 'video/webm' });
+  if (lastUrl) URL.revokeObjectURL(lastUrl);
+  lastUrl = URL.createObjectURL(blob);
 
-        const d = new Date();
-        const name = `gravacao-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.${ext}`;
-        $("player").src = lastUrl;
-        $("download").href = lastUrl;
-        $("download").download = name;
-        $("fileInfo").textContent =
-          `${name} · ${(blob.size / 1048576).toFixed(1)} MB`;
-        $("result").classList.add("on");
+  const d = new Date();
+  const name = `gravacao-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.${ext}`;
+  $('player').src = lastUrl;
+  $('download').href = lastUrl;
+  $('download').download = name;
+  $('fileInfo').textContent = `${name} · ${(blob.size / 1048576).toFixed(1)} MB`;
+  $('result').classList.add('on');
 
-        $("btnStop").disabled = true;
-        if (state.active) {
-          $("btnRecord").disabled = false;
-          $("btnEnd").disabled = false;
-          msg(
-            "Gravação salva abaixo. Você pode gravar de novo ou encerrar a captura.",
-          );
-        }
-        $("result").scrollIntoView({ behavior: "smooth" });
-      }
-    </script>
-  </body>
+  $('btnStop').disabled = true;
+  if (state.active) {
+    $('btnRecord').disabled = false;
+    $('btnEnd').disabled = false;
+    msg('Gravação salva abaixo. Você pode gravar de novo ou encerrar a captura.');
+  }
+  $('result').scrollIntoView({ behavior: 'smooth' });
+}
+</script>
+</body>
 </html>
